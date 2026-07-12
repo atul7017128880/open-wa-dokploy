@@ -300,7 +300,25 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
       baseDelay: config?.reconnectBaseDelay ?? 5000,
     });
 
-    await this.initializeEngine(id, session);
+    try {
+      await this.initializeEngine(id, session);
+    } catch (error) {
+      // Clean up the failed engine
+      const failedEngine = this.engines.get(id);
+      if (failedEngine) {
+        await failedEngine.destroy();
+        this.engines.delete(id);
+      }
+      this.cancelReconnect(id);
+      await this.updateStatus(id, SessionStatus.DISCONNECTED);
+
+      this.logger.error(`Failed to start session: ${session.name}`, error instanceof Error ? error.message : String(error), {
+        sessionId: id,
+        action: 'start_failed',
+      });
+
+      throw new BadRequestException('Session initialization failed. Stale session data has been cleared — please try starting again.');
+    }
     return this.findOne(id);
   }
 
