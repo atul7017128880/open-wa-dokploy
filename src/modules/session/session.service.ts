@@ -214,7 +214,7 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
       if (newId && newId !== id) patch.id = newId;
       if (newName && newName !== session.name) patch.name = newName;
 
-      await manager.update(Session, id, patch);
+      await manager.update(Session, id, patch as Record<string, unknown>);
     });
 
     this.logger.log(`Session updated: ${id} -> ${newId ?? id}`, {
