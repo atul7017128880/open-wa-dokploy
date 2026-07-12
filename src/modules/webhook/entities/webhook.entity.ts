@@ -19,7 +19,7 @@ export class Webhook {
   @Column({ type: 'uuid' })
   sessionId: string;
 
-  @ManyToOne(() => Session, { onDelete: 'CASCADE' })
+  @ManyToOne(() => Session, { onDelete: 'CASCADE', onUpdate: 'CASCADE' })
   @JoinColumn({ name: 'sessionId' })
   session: Session;
 

@@ -19,7 +19,12 @@ export function Sessions() {
   const [error, setError] = useState<string | null>(null);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [newSessionName, setNewSessionName] = useState('');
+  const [newSessionId, setNewSessionId] = useState('');
   const [creating, setCreating] = useState(false);
+  const [editTarget, setEditTarget] = useState<Session | null>(null);
+  const [editId, setEditId] = useState('');
+  const [editName, setEditName] = useState('');
+  const [savingEdit, setSavingEdit] = useState(false);
   const [qrData, setQrData] = useState<{ sessionId: string; sessionName: string; qrCode: string } | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -94,9 +99,10 @@ export function Sessions() {
     if (!newSessionName.trim()) return;
     try {
       setCreating(true);
-      const newSession = await sessionApi.create(newSessionName);
+      const newSession = await sessionApi.create(newSessionName, newSessionId.trim() || undefined);
       setSessions([...sessions, newSession]);
       setNewSessionName('');
+      setNewSessionId('');
       setShowCreateModal(false);
       toast.success(t('sessions.create.successTitle'), t('sessions.create.successDesc', { name: newSession.name }));
     } catch (err) {
@@ -105,6 +111,33 @@ export function Sessions() {
       toast.error(t('sessions.create.errorTitle'), msg);
     } finally {
       setCreating(false);
+    }
+  };
+
+  const openEdit = (session: Session) => {
+    setEditTarget(session);
+    setEditId(session.id);
+    setEditName(session.name);
+  };
+
+  const handleUpdate = async () => {
+    if (!editTarget) return;
+    try {
+      setSavingEdit(true);
+      const updated = await sessionApi.update(editTarget.id, {
+        ...(editId.trim() !== editTarget.id ? { id: editId.trim() } : {}),
+        ...(editName.trim() !== editTarget.name ? { name: editName.trim() } : {}),
+      });
+      setSessions(prev => prev.map(s => (s.id === editTarget.id ? updated : s)));
+      setSelectedSession(updated);
+      setEditTarget(null);
+      toast.success(t('sessions.edit.successTitle'), t('sessions.edit.successDesc', { name: updated.name }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : t('sessions.edit.errorDefault');
+      setError(msg);
+      toast.error(t('sessions.edit.errorTitle'), msg);
+    } finally {
+      setSavingEdit(false);
     }
   };
 
@@ -210,7 +243,7 @@ export function Sessions() {
         subtitle={t('sessions.subtitle')}
         actions={
           canWrite && (
-            <button className="btn-primary" onClick={() => setShowCreateModal(true)}>
+            <button className="btn-primary" onClick={() => { setNewSessionName(''); setNewSessionId(''); setShowCreateModal(true); }}>
               <Plus size={18} />
               {t('sessions.newSession')}
             </button>
@@ -290,6 +323,31 @@ export function Sessions() {
                 sessions.some(s => s.name === newSessionName) && (
                   <p className="input-error">{t('sessions.create.duplicate')}</p>
                 )}
+
+              <label style={{ marginTop: '1rem' }}>
+                {t('sessions.create.idLabel')}{' '}
+                <span className="input-optional">({t('sessions.create.idOptional')})</span>
+              </label>
+              <input
+                type="text"
+                placeholder={t('sessions.create.idPlaceholder')}
+                value={newSessionId}
+                onChange={e => setNewSessionId(e.target.value.replace(/\s+/g, '-'))}
+                onKeyDown={e => e.key === 'Enter' && handleCreate()}
+              />
+              <p className="input-hint">{t('sessions.create.idHint')}</p>
+              {newSessionId && !/^[a-zA-Z0-9-_]+$/.test(newSessionId) && (
+                <p className="input-error">{t('sessions.create.idInvalidChars')}</p>
+              )}
+              {newSessionId && newSessionId.length > 64 && (
+                <p className="input-error">{t('sessions.create.idTooLong', { length: newSessionId.length })}</p>
+              )}
+              {newSessionId &&
+                /^[a-zA-Z0-9-_]+$/.test(newSessionId) &&
+                newSessionId.length <= 64 &&
+                sessions.some(s => s.id === newSessionId) && (
+                  <p className="input-error">{t('sessions.create.idDuplicate')}</p>
+                )}
             </div>
             <div className="modal-footer">
               <button className="btn-secondary" onClick={() => setShowCreateModal(false)}>
@@ -303,7 +361,11 @@ export function Sessions() {
                   !newSessionName.trim() ||
                   !/^[a-z0-9-]+$/.test(newSessionName) ||
                   newSessionName.length > 50 ||
-                  sessions.some(s => s.name === newSessionName)
+                  sessions.some(s => s.name === newSessionName) ||
+                  (newSessionId.length > 0 &&
+                    (!/^[a-zA-Z0-9-_]+$/.test(newSessionId) ||
+                      newSessionId.length > 64 ||
+                      sessions.some(s => s.id === newSessionId)))
                 }
               >
                 {creating ? <Loader2 className="animate-spin" size={16} /> : t('common.create')}
@@ -354,9 +416,19 @@ export function Sessions() {
           <div className="modal" onClick={e => e.stopPropagation()}>
             <div className="modal-header">
               <h2>{t('sessions.details.title')}</h2>
-              <button className="btn-icon" onClick={() => setSelectedSession(null)}>
-                <X size={20} />
-              </button>
+              <div className="modal-header-actions">
+                {canWrite && (
+                  <button
+                    className="btn-action"
+                    onClick={() => { if (selectedSession) openEdit(selectedSession); }}
+                  >
+                    {t('sessions.actions.edit')}
+                  </button>
+                )}
+                <button className="btn-icon" onClick={() => setSelectedSession(null)}>
+                  <X size={20} />
+                </button>
+              </div>
             </div>
             <div className="modal-body">
               <div className="detail-grid">
@@ -391,6 +463,72 @@ export function Sessions() {
             <div className="modal-footer">
               <button className="btn-secondary" onClick={() => setSelectedSession(null)}>
                 {t('common.close')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {editTarget && (
+        <div className="modal-overlay" onClick={() => setEditTarget(null)}>
+          <div className="modal" onClick={e => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{t('sessions.edit.title')}</h2>
+              <button className="btn-icon" onClick={() => setEditTarget(null)}>
+                <X size={20} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <label>{t('sessions.edit.idLabel')}</label>
+              <input
+                type="text"
+                placeholder={t('sessions.edit.idPlaceholder')}
+                value={editId}
+                onChange={e => setEditId(e.target.value.replace(/\s+/g, '-'))}
+                onKeyDown={e => e.key === 'Enter' && handleUpdate()}
+              />
+              <p className="input-hint">{t('sessions.edit.idHint')}</p>
+              {editId && !/^[a-zA-Z0-9-_]+$/.test(editId) && (
+                <p className="input-error">{t('sessions.edit.idInvalidChars')}</p>
+              )}
+              {editId && editId.length > 64 && (
+                <p className="input-error">{t('sessions.edit.idTooLong', { length: editId.length })}</p>
+              )}
+
+              <label style={{ marginTop: '1rem' }}>{t('sessions.edit.nameLabel')}</label>
+              <input
+                type="text"
+                placeholder={t('sessions.edit.namePlaceholder')}
+                value={editName}
+                onChange={e => setEditName(e.target.value.toLowerCase().replace(/\s+/g, '-'))}
+                onKeyDown={e => e.key === 'Enter' && handleUpdate()}
+              />
+              <p className="input-hint">
+                <Trans i18nKey="sessions.edit.nameHint" components={{ code: <code /> }} />
+              </p>
+              {editName && !/^[a-z0-9-]+$/.test(editName) && (
+                <p className="input-error">{t('sessions.edit.nameInvalidChars')}</p>
+              )}
+              {editName && editName.length > 50 && (
+                <p className="input-error">{t('sessions.edit.nameTooLong', { length: editName.length })}</p>
+              )}
+            </div>
+            <div className="modal-footer">
+              <button className="btn-secondary" onClick={() => setEditTarget(null)}>
+                {t('common.cancel')}
+              </button>
+              <button
+                className="btn-primary"
+                onClick={handleUpdate}
+                disabled={
+                  savingEdit ||
+                  !/^[a-zA-Z0-9-_]+$/.test(editId) ||
+                  editId.length > 64 ||
+                  !/^[a-z0-9-]+$/.test(editName) ||
+                  editName.length > 50
+                }
+              >
+                {savingEdit ? <Loader2 className="animate-spin" size={16} /> : t('common.save')}
               </button>
             </div>
           </div>

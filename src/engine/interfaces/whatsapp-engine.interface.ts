@@ -200,6 +200,7 @@ export interface EngineEventCallbacks {
   onMessage?: (message: IncomingMessage) => void;
   onMessageAck?: (messageId: string, ack: number) => void;
   onDisconnected?: (reason: string) => void;
+  onAuthFailure?: (reason: string) => void;
   onStateChanged?: (state: EngineStatus) => void;
 }
 

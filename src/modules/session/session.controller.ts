@@ -1,7 +1,7 @@
-import { Controller, Get, Post, Delete, Param, Body, HttpCode, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Param, Body, HttpCode, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiParam } from '@nestjs/swagger';
 import { SessionService } from './session.service';
-import { CreateSessionDto, SessionResponseDto, QRCodeResponseDto } from './dto';
+import { CreateSessionDto, UpdateSessionDto, SessionResponseDto, QRCodeResponseDto } from './dto';
 import { Session } from './entities/session.entity';
 import { AuditService } from '../audit/audit.service';
 import { AuditAction } from '../audit/entities/audit-log.entity';
@@ -72,6 +72,27 @@ export class SessionController {
   @ApiResponse({ status: 404, description: 'Session not found' })
   async findOne(@Param('id') id: string): Promise<SessionResponseDto> {
     const session = await this.sessionService.findOne(id);
+    return this.transformSession(session);
+  }
+
+  @Patch(':id')
+  @RequireRole(ApiKeyRole.OPERATOR)
+  @ApiOperation({ summary: 'Update a session ID and/or name' })
+  @ApiParam({ name: 'id', description: 'Current Session ID' })
+  @ApiResponse({
+    status: 200,
+    description: 'Session updated',
+    type: SessionResponseDto,
+  })
+  @ApiResponse({ status: 400, description: 'Session is running or invalid input' })
+  @ApiResponse({ status: 404, description: 'Session not found' })
+  @ApiResponse({ status: 409, description: 'Session ID or name already exists' })
+  async update(@Param('id') id: string, @Body() dto: UpdateSessionDto): Promise<SessionResponseDto> {
+    const session = await this.sessionService.update(id, dto);
+    await this.auditService.logInfo(AuditAction.SESSION_UPDATED, {
+      sessionId: session.id,
+      sessionName: session.name,
+    });
     return this.transformSession(session);
   }
 

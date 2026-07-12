@@ -2,6 +2,22 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsString, IsOptional, MaxLength, MinLength, Matches, IsIn } from 'class-validator';
 
 export class CreateSessionDto {
+  @ApiPropertyOptional({
+    description:
+      'Custom Session ID. If omitted a UUID is generated. Used as the API identifier (e.g. /sessions/:id). Alphanumeric, hyphens and underscores only.',
+    example: 'my-session-1',
+    minLength: 1,
+    maxLength: 64,
+  })
+  @IsOptional()
+  @IsString()
+  @MinLength(1)
+  @MaxLength(64)
+  @Matches(/^[a-zA-Z0-9-_]+$/, {
+    message: 'Session ID can only contain letters, numbers, hyphens and underscores',
+  })
+  id?: string;
+
   @ApiProperty({
     description: 'Unique name for the session (alphanumeric and hyphens only)',
     example: 'my-bot',

@@ -137,6 +137,13 @@
       "invalidChars": "Invalid characters. Only lowercase letters, numbers, and hyphens allowed.",
       "tooLong": "Name must be 50 characters or less ({{length}}/50).",
       "duplicate": "Session with this name already exists.",
+      "idLabel": "Session ID",
+      "idOptional": "optional",
+      "idPlaceholder": "e.g., my-session-1",
+      "idHint": "Used as the API identifier (URL). Leave blank to auto-generate a UUID. Letters, numbers, hyphens and underscores only.",
+      "idInvalidChars": "Invalid characters. Only letters, numbers, hyphens and underscores allowed.",
+      "idTooLong": "Session ID must be 64 characters or less ({{length}}/64).",
+      "idDuplicate": "A session with this ID already exists.",
       "successTitle": "Session Created",
       "successDesc": "Session \"{{name}}\" created successfully",
       "errorTitle": "Create Failed",
@@ -180,7 +187,8 @@
       "start": "Start",
       "stop": "Stop",
       "reconnect": "Reconnect",
-      "delete": "Delete"
+      "delete": "Delete",
+      "edit": "Edit"
     },
     "toasts": {
       "readyTitle": "Session Ready",
@@ -192,6 +200,23 @@
       "phone": "Phone",
       "sessionId": "Session ID",
       "lastActive": "Last Active"
+    },
+    "edit": {
+      "title": "Edit Session",
+      "idLabel": "Session ID",
+      "idPlaceholder": "e.g., my-session-1",
+      "idHint": "Letters, numbers, hyphens and underscores only. Changing this updates the API identifier for this session and all related data.",
+      "idInvalidChars": "Invalid characters. Only letters, numbers, hyphens and underscores allowed.",
+      "idTooLong": "Session ID must be 64 characters or less ({{length}}/64).",
+      "nameLabel": "Session Name",
+      "namePlaceholder": "e.g., marketing-bot",
+      "nameHint": "Use lowercase letters, numbers, and hyphens only. Example: <code>customer-support</code>",
+      "nameInvalidChars": "Invalid characters. Only lowercase letters, numbers, and hyphens allowed.",
+      "nameTooLong": "Name must be 50 characters or less ({{length}}/50).",
+      "successTitle": "Session Updated",
+      "successDesc": "Session \"{{name}}\" updated successfully",
+      "errorTitle": "Update Failed",
+      "errorDefault": "Failed to update session"
     }
   },
   "webhooks": {

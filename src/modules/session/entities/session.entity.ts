@@ -14,7 +14,7 @@ export enum SessionStatus {
 
 @Entity('sessions')
 export class Session {
-  @PrimaryGeneratedColumn('uuid')
+  @PrimaryColumn({ type: 'varchar', length: 64 })
   id: string;
 
   @Column({ type: 'varchar', length: 100, unique: true })

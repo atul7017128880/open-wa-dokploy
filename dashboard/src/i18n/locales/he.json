@@ -137,6 +137,13 @@
       "invalidChars": "תווים לא חוקיים. מותרות אותיות לועזיות קטנות, ספרות ומקפים בלבד.",
       "tooLong": "אורך השם מוגבל ל-50 תווים ({{length}}/50).",
       "duplicate": "כבר קיים Session עם שם זה.",
+      "idLabel": "מזהה Session",
+      "idOptional": "רשות",
+      "idPlaceholder": "לדוגמה: my-session-1",
+      "idHint": "משמש כמזהה ה-API (ב-URL). השאר ריק כדי ליצור UUID אוטומטית. מותרות אותיות, ספרות, מקפים וקווים תחתונים בלבד.",
+      "idInvalidChars": "תווים לא חוקיים. מותרות אותיות, ספרות, מקפים וקווים תחתונים בלבד.",
+      "idTooLong": "אורך מזהה ה-Session מוגבל ל-64 תווים ({{length}}/64).",
+      "idDuplicate": "כבר קיים Session עם מזהה זה.",
       "successTitle": "ה-Session נוצר",
       "successDesc": "Session \"{{name}}\" נוצר בהצלחה",
       "errorTitle": "היצירה נכשלה",
@@ -180,7 +187,8 @@
       "start": "הפעלה",
       "stop": "עצירה",
       "reconnect": "התחברות מחדש",
-      "delete": "מחיקה"
+      "delete": "מחיקה",
+      "edit": "עריכה"
     },
     "toasts": {
       "readyTitle": "ה-Session מוכן",
@@ -192,6 +200,23 @@
       "phone": "טלפון",
       "sessionId": "מזהה Session",
       "lastActive": "פעילות אחרונה"
+    },
+    "edit": {
+      "title": "עריכת Session",
+      "idLabel": "מזהה Session",
+      "idPlaceholder": "לדוגמה: my-session-1",
+      "idHint": "מותרות אותיות, ספרות, מקפים וקווים תחתונים בלבד. שינוי זה מעדכן את מזהה ה-API של ה-Session ואת כל הנתונים המשויכים.",
+      "idInvalidChars": "תווים לא חוקיים. מותרות אותיות, ספרות, מקפים וקווים תחתונים בלבד.",
+      "idTooLong": "אורך מזהה ה-Session מוגבל ל-64 תווים ({{length}}/64).",
+      "nameLabel": "שם Session",
+      "namePlaceholder": "לדוגמה: marketing-bot",
+      "nameHint": "מותר להשתמש באותיות לועזיות קטנות, ספרות ומקפים בלבד. לדוגמה: <code>customer-support</code>",
+      "nameInvalidChars": "תווים לא חוקיים. מותרות אותיות לועזיות קטנות, ספרות ומקפים בלבד.",
+      "nameTooLong": "אורך השם מוגבל ל-50 תווים ({{length}}/50).",
+      "successTitle": "ה-Session עודכן",
+      "successDesc": "Session \"{{name}}\" עודכן בהצלחה",
+      "errorTitle": "העדכון נכשל",
+      "errorDefault": "עדכון ה-Session נכשל"
     }
   },
   "webhooks": {

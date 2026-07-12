@@ -6,10 +6,11 @@ import {
   OnModuleDestroy,
   OnModuleInit,
 } from '@nestjs/common';
+import { randomUUID } from 'crypto';
 import { InjectRepository, InjectDataSource } from '@nestjs/typeorm';
 import { Repository, In, DataSource } from 'typeorm';
 import { Session, SessionStatus } from './entities/session.entity';
-import { CreateSessionDto } from './dto';
+import { CreateSessionDto, UpdateSessionDto } from './dto';
 import { EngineFactory } from '../../engine/engine.factory';
 import { IWhatsAppEngine, EngineStatus } from '../../engine/interfaces/whatsapp-engine.interface';
 import { createLogger } from '../../common/services/logger.service';
@@ -92,15 +93,23 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
 
   async create(dto: CreateSessionDto): Promise<Session> {
     // Check if session with same name exists
-    const existing = await this.sessionRepository.findOne({
+    const existingName = await this.sessionRepository.findOne({
       where: { name: dto.name },
     });
 
-    if (existing) {
+    if (existingName) {
       throw new ConflictException(`Session with name '${dto.name}' already exists`);
     }
 
+    // Resolve the session ID (custom or generated)
+    const id = dto.id?.trim() || randomUUID();
+    const existingId = await this.sessionRepository.findOne({ where: { id } });
+    if (existingId) {
+      throw new ConflictException(`Session with id '${id}' already exists`);
+    }
+
     const session = this.sessionRepository.create({
+      id,
       name: dto.name,
       config: dto.config || {},
       proxyUrl: dto.proxyUrl || null,
@@ -147,6 +156,75 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
     return session;
   }
 
+  /**
+   * Update a session's ID and/or name.
+   *
+   * The WhatsApp engine is keyed by `name` and the in-memory engine registry is
+   * keyed by `id`, so changing either is only allowed while the session has no
+   * running engine. Related rows (webhooks, messages, audit_logs) that reference
+   * the session id are updated atomically within a transaction.
+   */
+  async update(id: string, dto: UpdateSessionDto): Promise<Session> {
+    const session = await this.findOne(id);
+
+    if (this.engines.has(id) || this.reconnectStates.has(id)) {
+      throw new BadRequestException('Cannot update a session that is running. Stop it first.');
+    }
+
+    const newId = dto.id?.trim();
+    const newName = dto.name?.trim();
+
+    if (!newId && !newName) {
+      return session;
+    }
+
+    if (newName && newName !== session.name) {
+      const existingName = await this.sessionRepository.findOne({ where: { name: newName } });
+      if (existingName && existingName.id !== id) {
+        throw new ConflictException(`Session with name '${newName}' already exists`);
+      }
+    }
+
+    if (newId && newId !== id) {
+      const existingId = await this.sessionRepository.findOne({ where: { id: newId } });
+      if (existingId) {
+        throw new ConflictException(`Session with id '${newId}' already exists`);
+      }
+    }
+
+    await this.dataSource.transaction(async manager => {
+      if (newId && newId !== id) {
+        // messages and audit_logs reference sessionId with no FK constraint.
+        await manager
+          .createQueryBuilder()
+          .update('messages')
+          .set({ sessionId: newId })
+          .where('sessionId = :old', { old: id })
+          .execute();
+        await manager
+          .createQueryBuilder()
+          .update('audit_logs')
+          .set({ sessionId: newId })
+          .where('sessionId = :old', { old: id })
+          .execute();
+        // webhooks.sessionId is repointed automatically via the ON UPDATE CASCADE FK.
+      }
+
+      const patch: Partial<Session> = {};
+      if (newId && newId !== id) patch.id = newId;
+      if (newName && newName !== session.name) patch.name = newName;
+
+      await manager.update(Session, id, patch);
+    });
+
+    this.logger.log(`Session updated: ${id} -> ${newId ?? id}`, {
+      sessionId: newId ?? id,
+      action: 'update',
+    });
+
+    return this.findOne(newId ?? id);
+  }
+
   async delete(id: string): Promise<void> {
     const session = await this.findOne(id);
 
@@ -187,8 +265,17 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
   async start(id: string): Promise<Session> {
     const session = await this.findOne(id);
 
-    if (this.engines.has(id)) {
-      throw new BadRequestException('Session is already started');
+    // If engine exists but is in a failed/disconnected state, clean it up first
+    const existingEngine = this.engines.get(id);
+    if (existingEngine) {
+      const engineStatus = existingEngine.getStatus();
+      if (engineStatus === EngineStatus.FAILED || engineStatus === EngineStatus.DISCONNECTED) {
+        await existingEngine.destroy();
+        this.engines.delete(id);
+        this.cancelReconnect(id);
+      } else {
+        throw new BadRequestException('Session is already started');
+      }
     }
 
     // Execute hook before starting
@@ -311,6 +398,26 @@ export class SessionService implements OnModuleDestroy, OnModuleInit {
             // Emit real-time event to WebSocket clients
             this.eventsGateway.emitMessage(id, finalMessage as Record<string, unknown>);
           });
+      },
+      onAuthFailure: (reason: string): void => {
+        this.logger.warn(`Session auth failed: ${reason}`, {
+          sessionId: id,
+          reason,
+          action: 'auth_failed',
+        });
+
+        // Don't auto-reconnect on auth failure - stale tokens won't help
+        this.cancelReconnect(id);
+
+        // Clean up the failed engine so user can start fresh
+        const failedEngine = this.engines.get(id);
+        if (failedEngine) {
+          void failedEngine.destroy();
+          this.engines.delete(id);
+        }
+
+        // Set to DISCONNECTED so user can click "Start" again for a fresh QR
+        void this.updateStatus(id, SessionStatus.DISCONNECTED);
       },
       onDisconnected: (reason: string): void => {
         this.logger.warn(`Session disconnected: ${reason}`, {

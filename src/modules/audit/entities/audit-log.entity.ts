@@ -13,6 +13,7 @@ export enum AuditAction {
   SESSION_STARTED = 'session_started',
   SESSION_STOPPED = 'session_stopped',
   SESSION_DELETED = 'session_deleted',
+  SESSION_UPDATED = 'session_updated',
   SESSION_QR_GENERATED = 'session_qr_generated',
   SESSION_CONNECTED = 'session_connected',
   SESSION_DISCONNECTED = 'session_disconnected',

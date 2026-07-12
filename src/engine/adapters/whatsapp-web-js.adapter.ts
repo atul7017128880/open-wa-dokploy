@@ -2,6 +2,7 @@ import { EventEmitter } from 'events';
 import { Client, LocalAuth, MessageMedia } from 'whatsapp-web.js';
 import * as qrcode from 'qrcode';
 import * as path from 'path';
+import * as fs from 'fs';
 import {
   IWhatsAppEngine,
   EngineStatus,
@@ -201,7 +202,18 @@ export class WhatsAppWebJsAdapter extends EventEmitter implements IWhatsAppEngin
 
     this.client.on('auth_failure', () => {
       this.setStatus(EngineStatus.FAILED);
-      this.callbacks.onDisconnected?.('Authentication failed');
+
+      // Clean up stale LocalAuth session data so next start gets a fresh QR
+      const sessionDir = path.resolve(this.config.sessionDataPath, `session-${this.config.sessionId}`);
+      fs.rm(sessionDir, { recursive: true, force: true }, (err) => {
+        if (err) {
+          this.logger.warn(`Failed to clean up stale session data: ${sessionDir}`, String(err));
+        } else {
+          this.logger.log(`Cleaned up stale session data: ${sessionDir}`);
+        }
+      });
+
+      this.callbacks.onAuthFailure?.('Authentication failed - session tokens expired');
     });
   }
 
